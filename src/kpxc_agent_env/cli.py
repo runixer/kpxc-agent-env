@@ -206,14 +206,15 @@ def cmd_run(args: argparse.Namespace) -> int:
         raise UsageError("nothing to run: kpxc-env run -e VAR=REF -- CMD [ARGS...]")
     env_b = [parse_binding(s) for s in args.env]
     file_b = [parse_binding(s) for s in args.file]
-    if not env_b and not file_b:
-        raise UsageError("give at least one -e VAR=REF or -f VAR=REF")
+    stdin_ref = parse_ref(args.stdin) if args.stdin else None
+    if not env_b and not file_b and not stdin_ref:
+        raise UsageError("give at least one -e VAR=REF, -f VAR=REF or --stdin REF")
     vars_seen = [v for v, _ in env_b + file_b]
     if len(set(vars_seen)) != len(vars_seen):
         raise UsageError("a variable is bound twice")
 
     assocs = require_associations()
-    refs = list({r for _, r in env_b + file_b})
+    refs = list({r for _, r in env_b + file_b} | ({stdin_ref} if stdin_ref else set()))
     with Client() as c:
         entries = resolve(c, assocs, refs)
 
@@ -248,17 +249,43 @@ def cmd_run(args: argparse.Namespace) -> int:
             with os.fdopen(fd, "w") as f:
                 f.write(values[ref])
             env[var] = path
-        return _spawn(cmd, env, Redactor(patterns), refs)
+        stdin_data = (values[stdin_ref] + "\n").encode() if stdin_ref else None
+        return _spawn(cmd, env, Redactor(patterns), refs, stdin_data)
     finally:
         if tmpdir:
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def _spawn(cmd: list[str], env: dict[str, str], redactor: Redactor, refs: list[Ref]) -> int:
+def _feed_stdin(proc: subprocess.Popen[bytes], first: bytes) -> None:
+    """Secret line first, then whatever our own stdin carries (e.g. a
+    command script for an interactive tool), then EOF."""
+    assert proc.stdin
     try:
-        proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proc.stdin.write(first)
+        proc.stdin.flush()
+        if not sys.stdin.isatty():
+            fd = sys.stdin.fileno()
+            while data := os.read(fd, 65536):
+                proc.stdin.write(data)
+                proc.stdin.flush()
+    except (BrokenPipeError, OSError):
+        pass
+    finally:
+        try:
+            proc.stdin.close()
+        except OSError:
+            pass
+
+
+def _spawn(cmd: list[str], env: dict[str, str], redactor: Redactor, refs: list[Ref],
+           stdin_data: bytes | None = None) -> int:
+    try:
+        proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                stdin=subprocess.PIPE if stdin_data is not None else None)
     except FileNotFoundError:
         raise UsageError(f"command not found: {cmd[0]}")
+    if stdin_data is not None:
+        threading.Thread(target=_feed_stdin, args=(proc, stdin_data), daemon=True).start()
 
     def forward(signum: int, _frame: object) -> None:
         proc.send_signal(signum)
@@ -308,6 +335,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="put the secret into $VAR")
     sp.add_argument("-f", "--file", action="append", default=[], metavar="VAR=REF",
                     help="write the secret to a 0600 temp file, put its path into $VAR")
+    sp.add_argument("--stdin", metavar="REF",
+                    help="write the secret as the first line of the child's stdin, then pass our stdin through")
     sp.add_argument("command", nargs=argparse.REMAINDER)
     sp.set_defaults(fn=cmd_run)
     return p
