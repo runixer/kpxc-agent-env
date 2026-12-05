@@ -212,6 +212,11 @@ dependencies = [
     { name = "pynacl" },
 ]
 
+[package.optional-dependencies]
+kdbx = [
+    { name = "pykeepass" },
+]
+
 [package.dev-dependencies]
 dev = [
     { name = "pykeepass" },
@@ -219,7 +224,11 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pynacl", specifier = ">=1.5" }]
+requires-dist = [
+    { name = "pykeepass", marker = "extra == 'kdbx'", specifier = ">=4.1" },
+    { name = "pynacl", specifier = ">=1.5" },
+]
+provides-extras = ["kdbx"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -6,8 +6,8 @@ Reads the master password from the first line of stdin (feed it with
 custom attribute values and attachment contents stay inside this process.
 Only lengths, character-class estimates and reuse cluster ids leave it.
 
-  uv run --with pykeepass tools/kdbx_inventory.py DB.kdbx --keyfile KEY \
-      --json out.json [--compare OTHER.kdbx]
+  kpxc-env run --stdin kdbx-master -- kpxc-env kdbx-inventory DB.kdbx \
+      --keyfile KEY --json out.json [--compare OTHER.kdbx]
 """
 
 from __future__ import annotations
@@ -166,13 +166,14 @@ def summary(inv: dict) -> str:
     return "\n".join(out)
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="kpxc-env kdbx-inventory",
+                                 description="metadata-only inventory of a .kdbx (password on stdin)")
     ap.add_argument("db")
     ap.add_argument("--keyfile")
     ap.add_argument("--json", help="write full metadata here")
     ap.add_argument("--compare", help="another .kdbx with the same credentials")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     password = sys.stdin.readline().rstrip("\r\n")
     kp = load(a.db, password, a.keyfile)
     inv = inventory(kp)

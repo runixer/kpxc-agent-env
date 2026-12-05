@@ -6,8 +6,7 @@ from pathlib import Path
 import pytest
 
 pykeepass = pytest.importorskip("pykeepass")
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import kdbx_apply  # noqa: E402
+from kpxc_agent_env import kdbx_apply  # noqa: E402
 
 PW = "test-master"
 

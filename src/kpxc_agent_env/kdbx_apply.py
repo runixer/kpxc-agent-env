@@ -24,7 +24,7 @@ every entry outside the old recycle bin survives unless listed in "delete",
 and its password, username, notes, custom fields, attachments, OTP and history
 length are byte-identical.
 
-  uv run --with pykeepass tools/kdbx_apply.py SRC.kdbx --keyfile KEY --plan plan.json --out NEW.kdbx
+  kpxc-env run --stdin kdbx-master -- kpxc-env kdbx-apply SRC.kdbx --keyfile KEY --plan plan.json --out NEW.kdbx
 """
 
 from __future__ import annotations
@@ -172,7 +172,7 @@ def tree(kp: PyKeePass) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(prog="kpxc-env kdbx-apply", description=__doc__.split("\n")[0])
     ap.add_argument("db")
     ap.add_argument("--keyfile")
     ap.add_argument("--plan", required=True)

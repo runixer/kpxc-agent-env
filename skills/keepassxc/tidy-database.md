@@ -5,9 +5,9 @@ plan, dry run, apply to a copy, verify, swap. The agent sees metadata only. It
 asks the user at two points: approving the structure, and locking the database
 before the swap.
 
-Tools (repo root): `tools/kdbx_inventory.py` (read-only) and
-`tools/kdbx_apply.py` (writes a new file, verifies it). Both read the master
-password from the first line of stdin and need `--with pykeepass`.
+Tools: `kpxc-env kdbx-inventory` (read-only) and `kpxc-env kdbx-apply`
+(writes a new file and verifies it). Both read the master password from the
+first line of stdin and need the extra: `uv tool install 'kpxc-agent-env[kdbx]'`.
 
 ## 0. Find the database
 
@@ -39,8 +39,8 @@ the apply plan (step 5).
 B=<backup dir outside the synced folder>; S=<private scratch dir>
 cp -p "$DB" "$B/$(basename "$DB" .kdbx)-$(date +%Y%m%d-%H%M%S).kdbx"
 cp "$DB" "$S/main.kdbx"; cp "$KEYFILE" "$S/key"; chmod 600 "$S"/*
-kpxc-env run --stdin kdbx-master -- uv run -q --with pykeepass \
-  tools/kdbx_inventory.py "$S/main.kdbx" --keyfile "$S/key" --json "$S/inv.json" \
+kpxc-env run --stdin kdbx-master -- \
+  kpxc-env kdbx-inventory "$S/main.kdbx" --keyfile "$S/key" --json "$S/inv.json" \
   [--compare "$S/conflict.kdbx"]
 ```
 
@@ -80,7 +80,7 @@ Ask about groups you can't place, such as a group named after a person.
 
 Build `plan.json` **by uuid** from `inv.json` with a small throwaway script:
 rules by (old group, title), plus a default per old group. The schema is in
-`tools/kdbx_apply.py`. Things to get right:
+`kpxc-env kdbx-apply --help` and the module docstring. Things to get right:
 
 - Use `move_groups` to move whole subtrees (work archives, family), and
   `move_entries` to spread mixed groups (`Internet`, root).
@@ -100,10 +100,10 @@ rules by (old group, title), plus a default per old group. The schema is in
 ## 5. Dry run, apply to a copy, cross-check
 
 ```bash
-kpxc-env run --stdin kdbx-master -- uv run -q --with pykeepass \
-  tools/kdbx_apply.py "$S/main.kdbx" --keyfile "$S/key" --plan plan.json          # dry run
-kpxc-env run --stdin kdbx-master -- uv run -q --with pykeepass \
-  tools/kdbx_apply.py "$S/main.kdbx" --keyfile "$S/key" --plan plan.json --out "$B/new.kdbx"
+kpxc-env run --stdin kdbx-master -- \
+  kpxc-env kdbx-apply "$S/main.kdbx" --keyfile "$S/key" --plan plan.json          # dry run
+kpxc-env run --stdin kdbx-master -- \
+  kpxc-env kdbx-apply "$S/main.kdbx" --keyfile "$S/key" --plan plan.json --out "$B/new.kdbx"
 ```
 
 Read the printed tree after the dry run: look for twin groups and for groups

@@ -308,6 +308,17 @@ def _spawn(cmd: list[str], env: dict[str, str], redactor: Redactor, refs: list[R
     return rc if rc >= 0 else 128 - rc
 
 
+def cmd_kdbx(args: argparse.Namespace) -> int:
+    try:
+        if args.cmd == "kdbx-inventory":
+            from . import kdbx_inventory as mod
+        else:
+            from . import kdbx_apply as mod
+    except ImportError as e:
+        raise UsageError(f"{e}; install the extra: uv tool install 'kpxc-agent-env[kdbx]'")
+    return mod.main(args.rest)
+
+
 # ---- entry point ------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
@@ -341,11 +352,22 @@ def build_parser() -> argparse.ArgumentParser:
                     help="write the secret as the first line of the child's stdin, then pass our stdin through")
     sp.add_argument("command", nargs=argparse.REMAINDER)
     sp.set_defaults(fn=cmd_run)
+
+    for name, hlp in (("kdbx-inventory", "metadata-only audit of a .kdbx file (needs [kdbx] extra)"),
+                      ("kdbx-apply", "apply a verified reorganisation plan to a copy of a .kdbx (needs [kdbx] extra)")):
+        sp = sub.add_parser(name, help=hlp, add_help=False)
+        sp.add_argument("rest", nargs=argparse.REMAINDER)
+        sp.set_defaults(fn=cmd_kdbx)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in ("kdbx-inventory", "kdbx-apply"):
+        # hand the rest over untouched: argparse REMAINDER drops leading options
+        args = argparse.Namespace(cmd=argv[0], rest=argv[1:], fn=cmd_kdbx)
+    else:
+        args = build_parser().parse_args(argv)
     try:
         return args.fn(args)
     except UsageError as e:
