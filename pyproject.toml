@@ -1,0 +1,18 @@
+[project]
+name = "kpxc-agent-env"
+version = "0.1.0"
+description = "Let AI agents use KeePassXC secrets without seeing them: inject into a child's env, redact output"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["pynacl>=1.5"]
+
+[project.scripts]
+kpxc-env = "kpxc_agent_env.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
