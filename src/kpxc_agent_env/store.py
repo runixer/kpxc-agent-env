@@ -25,6 +25,12 @@ def association_path() -> Path:
     return config_dir() / "association.json"
 
 
+def load_config() -> dict[str, Any]:
+    """Optional ~/.config/kpxc-agent-env/config.json, e.g. {"group": "Infra/Agent"}."""
+    p = config_dir() / "config.json"
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
 def load_associations() -> list[Association]:
     p = association_path()
     if not p.exists():

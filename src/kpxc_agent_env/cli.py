@@ -32,7 +32,7 @@ from typing import Any
 from . import __version__
 from .protocol import Association, Client, ProtocolError, find_proxy
 from .redact import Redactor, variants
-from .store import audit, association_path, load_associations, save_associations
+from .store import audit, association_path, load_associations, load_config, save_associations
 
 NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 AGENT_DOMAIN = "agent.local"
@@ -180,6 +180,7 @@ def cmd_new(args: argparse.Namespace) -> int:
     if args.length < 16:
         raise UsageError("--length must be at least 16")
     url = name_to_url(args.name)
+    args.group = args.group or load_config().get("group") or DEFAULT_GROUP
     assocs = require_associations()
     with Client() as c:
         assoc = c.authenticate(assocs)
@@ -327,7 +328,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--length", type=int, default=32)
     sp.add_argument("--symbols", action="store_true", help="include punctuation")
     sp.add_argument("--login", help="username (default: NAME)")
-    sp.add_argument("--group", default=DEFAULT_GROUP)
+    sp.add_argument("--group", default=None,
+                    help=f"target group path (default: 'group' in config.json, else {DEFAULT_GROUP!r})")
     sp.set_defaults(fn=cmd_new)
 
     sp = sub.add_parser("run", help="run a command with secrets in its environment")
