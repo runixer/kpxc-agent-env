@@ -118,6 +118,26 @@ and on `PATH`. Override it with `KPXC_PROXY=/path/to/keepassxc-proxy`.
 (The hook also blocks the agent from editing this repo's protocol internals,
 so turn it off when developing kpxc-agent-env itself.)
 
+## Agent skill and database tools
+
+`skills/keepassxc/` is an [Agent Skills](https://agentskills.io) skill (Claude
+Code, pi, Codex, …): how to use and create secrets with `kpxc-env`, plus
+[tidy-database.md](skills/keepassxc/tidy-database.md), a step-by-step playbook
+for auditing and reorganising a database while seeing metadata only. Install
+for Claude Code with `ln -s "$PWD/skills/keepassxc" ~/.claude/skills/keepassxc`.
+
+Tools it uses (master password on stdin, e.g. via `kpxc-env run --stdin REF`):
+
+- `tools/kdbx_inventory.py`: metadata-only inventory. Groups, titles, URLs,
+  usernames, dates, password length and strength estimate, password-reuse
+  clusters (compared by hash in-process), OTP, attachment and custom-field
+  names; `--compare` against a sync conflict copy.
+- `tools/kdbx_apply.py`: applies a JSON plan (move groups/entries by uuid,
+  trash, delete, retitle, set URL, drop empty groups) to a **new** file. It
+  refuses to save if any entry is lost unplanned or any secret field changes,
+  and re-verifies the saved file. It also writes `LocationChanged` and
+  `DeletedObjects`, which pykeepass skips.
+
 ## Development
 
 ```bash
