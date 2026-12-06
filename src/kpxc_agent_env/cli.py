@@ -4,6 +4,7 @@
   kpxc-env status                          proxy, version, association check
   kpxc-env check REF                       does it resolve? length + sha256 prefix only
   kpxc-env new NAME [--length N]           create an entry with a generated password
+  kpxc-env new NAME --stdin                ...or with a value read from stdin (e.g. an API token)
   kpxc-env run -e VAR=REF [-f VAR=REF] -- CMD [ARGS...]
 
 REF is either a short NAME (an entry whose URL is https://NAME.agent.local,
@@ -177,7 +178,13 @@ def generate_password(length: int, symbols: bool) -> str:
 def cmd_new(args: argparse.Namespace) -> int:
     if not NAME_RE.match(args.name):
         raise UsageError(f"{args.name!r}: name must match {NAME_RE.pattern}")
-    if args.length < 16:
+    if args.stdin:
+        if sys.stdin.isatty():
+            raise UsageError("--stdin: pipe the value in, it is never echoed")
+        password = sys.stdin.readline().rstrip("\r\n")
+        if len(password) < 16:
+            raise UsageError(f"--stdin: value too short ({len(password)} chars, need 16+)")
+    elif args.length < 16:
         raise UsageError("--length must be at least 16")
     url = name_to_url(args.name)
     args.group = args.group or load_config().get("group") or DEFAULT_GROUP
@@ -188,11 +195,13 @@ def cmd_new(args: argparse.Namespace) -> int:
         if existing:
             raise UsageError(f"{args.name}: entry already exists ({len(existing)} match)")
         group_uuid = c.create_group(args.group)
-        password = generate_password(args.length, args.symbols)
+        if not args.stdin:
+            password = generate_password(args.length, args.symbols)
         c.set_login(url=url, login=args.login or args.name, password=password,
                     assoc=assoc, group=args.group, group_uuid=group_uuid)
-    audit("new", name=args.name, group=args.group, length=args.length)
-    print(f"created {args.name!r} in group {args.group!r} (url {url}, password length {args.length})")
+    audit("new", name=args.name, group=args.group, length=len(password),
+          source="stdin" if args.stdin else "generated")
+    print(f"created {args.name!r} in group {args.group!r} (url {url}, password length {len(password)})")
     return 0
 
 
@@ -338,6 +347,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("name")
     sp.add_argument("--length", type=int, default=32)
     sp.add_argument("--symbols", action="store_true", help="include punctuation")
+    sp.add_argument("--stdin", action="store_true",
+                    help="store the first line of stdin instead of generating (never echoed)")
     sp.add_argument("--login", help="username (default: NAME)")
     sp.add_argument("--group", default=None,
                     help=f"target group path (default: 'group' in config.json, else {DEFAULT_GROUP!r})")
