@@ -85,7 +85,7 @@ rules by (old group, title), plus a default per old group. The schema is in
 - Use `move_groups` to move whole subtrees (work archives, family), and
   `move_entries` to spread mixed groups (`Internet`, root).
 - Steps run in this order: purge bin → delete → trash → move groups → move
-  entries → retitle → set_url → remove empty groups. Entry targets may
+  entries → retitle → set_url → add_urls → remove empty groups. Entry targets may
   therefore point into moved groups. Don't create a target group with the
   same name as one that is about to be moved there: you get twin groups.
 - `keep_groups`: groups that must survive empty, e.g. the group kpxc-env
@@ -94,6 +94,10 @@ rules by (old group, title), plus a default per old group. The schema is in
   break `keepassxc-cli` paths.
 - `set_url` = `https://<title>` when the title is a bare domain. Skip internal
   or work hosts whose title is a product name (`rocket.chat`).
+- `add_urls`: extra URLs (KeePassXC *Browser Integration → Additional URLs*,
+  stored as `KP2A_URL`, `KP2A_URL_1`…). The main URL stays as it is, so an
+  agent name `https://NAME.agent.local` keeps working. A URL the entry already
+  has is skipped. Verification allows changes only to these fields.
 - `delete`: only the helper entries (`kdbx-master`, test entries). Everything
   else goes to `trash`.
 

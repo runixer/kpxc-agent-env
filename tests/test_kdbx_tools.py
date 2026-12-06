@@ -98,3 +98,32 @@ def test_dry_run_writes_nothing(db, monkeypatch, capsys):
     assert run(tmp, {"trash": [ids["b"]]}, out=False, monkeypatch=monkeypatch) == 0
     assert not (tmp / "new.kdbx").exists()
     assert "dry run OK" in capsys.readouterr().out
+
+
+def test_add_urls(db, monkeypatch, capsys):
+    tmp, ids = db
+    plan = {"add_urls": [
+        {"uuid": ids["d"], "url": "http://192.168.40.12"},
+        {"uuid": ids["d"], "url": "https://vpn.corp"},
+        {"uuid": ids["d"], "url": "http://192.168.40.12"},  # duplicate: skipped
+    ]}
+    assert run(tmp, plan, monkeypatch=monkeypatch) == 0
+    kp = pykeepass.PyKeePass(str(tmp / "new.kdbx"), password=PW)
+    vpn = kp.find_entries(title="vpn", first=True)
+    assert vpn.get_custom_property("KP2A_URL") == "http://192.168.40.12"
+    assert vpn.get_custom_property("KP2A_URL_1") == "https://vpn.corp"
+    assert kdbx_apply.extra_urls(vpn) == ["http://192.168.40.12", "https://vpn.corp"]
+    assert vpn.password == "vpn-secret"
+    out = capsys.readouterr().out
+    assert "already has" in out and "saved and re-verified" in out
+
+
+def test_other_custom_field_change_still_blocks(db, monkeypatch, capsys):
+    tmp, ids = db
+    kp = pykeepass.PyKeePass(str(tmp / "src.kdbx"), password=PW)
+    before = kdbx_apply.fingerprint(kp.find_entries(title="vpn", first=True))
+    e = kp.find_entries(title="vpn", first=True)
+    e.set_custom_property("KP2A_URL", "http://x")
+    assert kdbx_apply.fingerprint(e) == before
+    e.set_custom_property("token", "s3cret")
+    assert kdbx_apply.fingerprint(e) != before
