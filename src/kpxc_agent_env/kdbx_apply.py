@@ -15,6 +15,7 @@ order, so entry targets may name groups created or moved earlier:
   "move_entries": [{"uuid": "<uuid>", "to": "Group/Path"}],   # created if missing
   "retitle": [{"uuid": "<uuid>", "title": "new"}],
   "set_url": [{"uuid": "<uuid>", "url": "https://..."}],     # only if url empty
+  "add_urls": [{"uuid": "<uuid>", "url": "http://192.168.1.2"}],  # KeePassXC "Additional URLs"
   "remove_empty_groups": true,
   "keep_groups": ["Group/Path", ...]          # never removed even if empty
 }
@@ -22,7 +23,8 @@ order, so entry targets may name groups created or moved earlier:
 Verification (refuses to save on failure, then re-checks the saved file):
 every entry outside the old recycle bin survives unless listed in "delete",
 and its password, username, notes, custom fields, attachments, OTP and history
-length are byte-identical.
+length are byte-identical. The only custom fields a plan may change are the
+additional URLs (KP2A_URL*), and only through "add_urls".
 
   kpxc-env run --stdin kdbx-master -- kpxc-env kdbx-apply SRC.kdbx --keyfile KEY --plan plan.json --out NEW.kdbx
 """
@@ -46,11 +48,23 @@ def gpath(g) -> str:
     return "/".join(p for p in (g.path or []) if p) or "/"
 
 
+URL_KEY = "KP2A_URL"  # KeePassXC (and KP2A) store additional URLs as KP2A_URL, KP2A_URL_1, ...
+
+
+def is_url_key(k: str) -> bool:
+    return k == URL_KEY or (k.startswith(URL_KEY + "_") and k[len(URL_KEY) + 1:].isdigit())
+
+
+def extra_urls(e) -> list[str]:
+    return [v for k, v in sorted((e.custom_properties or {}).items()) if is_url_key(k)]
+
+
 def fingerprint(e) -> str:
     h = hashlib.sha256()
+    props = {k: v for k, v in (e.custom_properties or {}).items() if not is_url_key(k)}
     parts = (
         e.password, e.username, e.notes, e.otp,
-        repr(sorted((e.custom_properties or {}).items())),
+        repr(sorted(props.items())),
         repr([(a.filename, hashlib.sha256(a.data or b"").hexdigest()) for a in e.attachments]),
         str(len(e.history or [])),
     )
@@ -140,6 +154,16 @@ def apply(kp: PyKeePass, plan: dict, log: list[str]) -> None:
             e.url = r["url"]; n += 1
     if n:
         log.append(f"set url: {n}")
+    for r in plan.get("add_urls", []):
+        e = entry(kp, r["uuid"]); url = r["url"]
+        if url == e.url or url in extra_urls(e):
+            log.append(f"add url: {e.title!r} already has {url}"); continue
+        props = e.custom_properties or {}
+        key = URL_KEY if URL_KEY not in props else next(
+            f"{URL_KEY}_{i}" for i in range(1, 1000) if f"{URL_KEY}_{i}" not in props)
+        e.set_custom_property(key, url)
+        e.touch(modify=True)
+        log.append(f"add url: {e.title!r} + {url}")
     if plan.get("remove_empty_groups"):
         keep = set(plan.get("keep_groups", []))
         changed = True

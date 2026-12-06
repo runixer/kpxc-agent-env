@@ -73,3 +73,10 @@ pre-approved, so using one right after `new` shows no dialog.
 The browser protocol can't list groups' contents, move entries or rename them.
 That needs the `.kdbx` file and the master password. Follow
 [tidy-database.md](tidy-database.md) step by step.
+
+The same goes for adding a URL to an existing entry (browser autofill on a
+LAN device, or an agent name for an entry the user made). `set-login` in the
+browser protocol updates only the username and password. Use a plan with only
+`add_urls` and the backup, dry run, apply and swap steps from tidy-database.md.
+Ask the user first which is easier for them: adding the URL by hand in
+KeePassXC takes a minute, while the swap means locking the database.
