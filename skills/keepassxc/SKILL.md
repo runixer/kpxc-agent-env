@@ -57,6 +57,13 @@ kpxc-env new immich-db --length 40        # generated locally, stored, never pri
 kpxc-env run -e PW=immich-db -- <command that stores PW where it is needed>
 ```
 
+A value made elsewhere (an API token a server prints) goes straight from the
+pipe into a new entry, never through the terminal:
+
+```bash
+ssh host 'gitea admin user generate-access-token … --raw' | kpxc-env new gitea-x --stdin --login me
+```
+
 New entries go to the group from `~/.config/kpxc-agent-env/config.json`
 (`{"group": "…"}`), default `Agent`. Entries created by this client are
 pre-approved, so using one right after `new` shows no dialog.
